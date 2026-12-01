@@ -1,0 +1,63 @@
+import type { TextProps } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import type { ThemeColor } from '@/constants/theme';
+
+export type MoneyTone = 'income' | 'expense' | 'savings' | 'neutral';
+
+export type MoneyProps = Omit<TextProps, 'children'> & {
+  /** Amount in rupees (not paise). */
+  amount: number;
+  /** Colors the amount using the semantic palette. Defaults to `neutral`. */
+  tone?: MoneyTone;
+  /** Prefix `+` for positive and `-` for negative amounts. */
+  showSign?: boolean;
+  /** Drop the paise part (e.g. `₹1,25,000`). Defaults to true. */
+  hideDecimals?: boolean;
+  type?: 'default' | 'small' | 'smallBold' | 'subtitle' | 'title';
+};
+
+const toneColor: Record<MoneyTone, ThemeColor> = {
+  income: 'income',
+  expense: 'expense',
+  savings: 'savings',
+  neutral: 'text',
+};
+
+const formatters = {
+  whole: new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }),
+  precise: new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }),
+};
+
+/** Formats a rupee amount using Indian digit grouping, e.g. `₹1,25,000`. */
+export function formatINR(amount: number, hideDecimals = true): string {
+  const formatter = hideDecimals ? formatters.whole : formatters.precise;
+  return formatter.format(Math.abs(amount));
+}
+
+export function Money({
+  amount,
+  tone = 'neutral',
+  showSign = false,
+  hideDecimals = true,
+  type = 'default',
+  ...rest
+}: MoneyProps) {
+  const sign = amount < 0 ? '-' : showSign && amount > 0 ? '+' : '';
+
+  return (
+    <ThemedText type={type} themeColor={toneColor[tone]} {...rest}>
+      {sign}
+      {formatINR(amount, hideDecimals)}
+    </ThemedText>
+  );
+}
