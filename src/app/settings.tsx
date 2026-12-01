@@ -3,6 +3,7 @@ import { Platform, Pressable, Switch, TextInput, View, useWindowDimensions } fro
 import { useRouter } from 'expo-router';
 
 import { Card } from '@/components/card';
+import { BankSyncSheet } from '@/components/dashboard/bank-sync-sheet';
 import { Money } from '@/components/money';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
@@ -25,11 +26,13 @@ import {
   type Rule,
   type RuleMatchType,
 } from '@/db/types';
+import { findBankPreset } from '@/domain/bank-catalog';
 import { SAMPLE_BANK_MESSAGES, parseBankSms } from '@/domain/sms-playground';
 import { useThemePreference, type ThemePreference } from '@/hooks/theme-context';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
+import { getSavedSyncConfig, type SavedSyncConfig } from '@/services/bank-sync-service';
 
 const SYNC_INTERVALS = [3, 6, 12, 24] as const;
 
@@ -78,16 +81,21 @@ export default function SettingsScreen() {
   const [resetArmed, setResetArmed] = useState(false);
   const [resetting, setResetting] = useState(false);
 
+  // Bank + Salary Date Sync state
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [syncConfig, setSyncConfig] = useState<SavedSyncConfig | null>(null);
+
   const fetchSettingsState = useCallback(async () => {
     const db = getDatabase();
     const svc = getCacheServices();
-    const [loadedBanks, loadedRules, savedNudges, savedThreshold, savedSync] =
+    const [loadedBanks, loadedRules, savedNudges, savedThreshold, savedSync, loadedSyncConfig] =
       await Promise.all([
         db.repositories.banks.getAll(),
         svc.rules.getRules(),
         db.repositories.settings.get<boolean>('nudges_enabled', true),
         db.repositories.settings.get<number>('nudge_threshold_paise', rupeesToPaise(15000)),
         db.repositories.settings.get<number>('sync_interval_hours', 6),
+        getSavedSyncConfig(),
       ]);
     return {
       loadedBanks,
@@ -95,6 +103,7 @@ export default function SettingsScreen() {
       nudges: savedNudges ?? true,
       threshold: String(Math.round(paiseToRupees(savedThreshold ?? rupeesToPaise(15000)))),
       sync: savedSync ?? 6,
+      loadedSyncConfig,
     };
   }, []);
 
@@ -108,6 +117,7 @@ export default function SettingsScreen() {
         setNudgesEnabled(res.nudges);
         setThresholdRupees(res.threshold);
         setSyncHours(res.sync);
+        setSyncConfig(res.loadedSyncConfig);
       })
       .catch(() => {
         // Ignore initial load error if unmounted.
@@ -284,6 +294,7 @@ export default function SettingsScreen() {
       setNudgesEnabled(refreshed.nudges);
       setThresholdRupees(refreshed.threshold);
       setSyncHours(refreshed.sync);
+      setSyncConfig(refreshed.loadedSyncConfig);
       setBackupMessage('Demo data restored to default state.');
       setResetArmed(false);
     } catch {
@@ -339,6 +350,47 @@ export default function SettingsScreen() {
               </Pressable>
             );
           })}
+        </View>
+      </Card>
+
+      {/* Bank & Salary Date SMS Sync */}
+      <Card tone="sky" style={styles.sectionCard}>
+        <SectionHeader
+          title="Bank & Salary Date Sync"
+          subtitle="Pick your bank and salary cycle start date to scrape all transactions automatically"
+          actionLabel="Sync Bank SMS"
+          actionVariant="primary"
+          onActionPress={() => setSyncModalOpen(true)}
+        />
+        <View style={styles.syncSummaryRow}>
+          <View style={styles.syncSummaryTile}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Selected Bank
+            </ThemedText>
+            <ThemedText type="smallBold">
+              {syncConfig
+                ? (findBankPreset(syncConfig.bankId)?.name ?? syncConfig.bankId.toUpperCase())
+                : 'State Bank of India'}
+            </ThemedText>
+          </View>
+          <View style={styles.syncSummaryTile}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Salary Start Date
+            </ThemedText>
+            <ThemedText type="smallBold" tabular>
+              {syncConfig?.salaryDateIso ?? 'Not set'}
+            </ThemedText>
+          </View>
+          <View style={styles.syncSummaryTile}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Ledger Source
+            </ThemedText>
+            <ThemedText
+              type="smallBold"
+              themeColor={syncConfig?.mode === 'live' ? 'income' : 'textSecondary'}>
+              {syncConfig?.mode === 'live' ? 'Synced SMS data' : 'Sample demo data'}
+            </ThemedText>
+          </View>
         </View>
       </Card>
 
@@ -708,6 +760,17 @@ export default function SettingsScreen() {
           </ThemedText>
         ) : null}
       </Card>
+      {syncModalOpen ? (
+        <BankSyncSheet
+          onClose={() => setSyncModalOpen(false)}
+          onSynced={() => {
+            void fetchSettingsState().then((res) => {
+              setBanks(res.loadedBanks);
+              setSyncConfig(res.loadedSyncConfig);
+            });
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -737,6 +800,22 @@ const createStyles = (theme: ThemePalette) => ({
   },
   sectionCard: {
     gap: Spacing.three,
+  },
+  syncSummaryRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: Spacing.two,
+  },
+  syncSummaryTile: {
+    flex: 1,
+    minWidth: 160,
+    borderRadius: Radius.small,
+    borderWidth: BorderWidth.hairline,
+    borderColor: theme.border,
+    backgroundColor: theme.backgroundElement,
+    paddingVertical: Spacing.twoHalf,
+    paddingHorizontal: Spacing.three,
+    gap: Spacing.half,
   },
   optionGrid: {
     flexDirection: 'row' as const,

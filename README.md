@@ -12,7 +12,8 @@ Designed around how monthly salaries actually work, SpendLy organizes your cash 
 - **Reports & Category Analytics**: Switch between **Salary Cycle** and **Calendar** (`Daily`, `Weekly`, `Monthly`, `Yearly`) scopes. Inspect interactive **SVG Donut** and **Stacked Bar** charts, monitor cycle budget health, and tap any category slice or time bar to drill down into the exact debit transactions.
 - **Cycle History & Rollups**: View archived salary cycles with cumulative savings KPIs, a month-over-month grouped comparison chart (`Credits`, `Debits`, `Net Saved`), expense delta indicators, and an expandable balance-bridge detail sheet per cycle.
 - **Goal-Aware Savings Planner**: Create and fund savings goals with automatic monthly set-aside calculation (`(target - saved) / monthsLeft`), track contribution history with undo support, and run an interactive **What-If Spend Impact Calculator** to see how an unplanned purchase delays each goal in days and months.
-- **Settings, Auto-Tagging & SMS Playground**: Switch between **Light Pastel**, **Dark**, and **System** themes, manage Indian bank SMS profiles (SBI, Axis), customize budget alert thresholds and sync intervals, create/filter auto-tagging rules, test live bank SMS parsing in the **Message Playground** (with 1-click import to the active cycle), and export local JSON backups.
+- **2-Input Bank & Salary Date SMS Sync**: Pick your Indian bank (13 built-in banks: SBI, HDFC, ICICI, Axis, Kotak, IDFC FIRST, PNB, BoB, Canara, Yes Bank, IndusInd, Federal, Union Bank) and your salary cycle start date. On an installed Android APK (powered by the `plugins/with-android-sms-reader.js` Expo config plugin), SpendLy requests local `READ_SMS` permission, scrapes matching bank SMS from that date forward, skips OTPs/declines, deduplicates, auto-tags via rules, and hydrates every screen—with bulk SMS paste and sample sync supported on web and iOS.
+- **Settings, Auto-Tagging & SMS Playground**: Switch between **Light Pastel**, **Dark**, and **System** themes, manage bank SMS profiles, customize budget alert thresholds and sync intervals, create/filter auto-tagging rules, test single SMS parsing in the **Message Playground**, and export local JSON backups.
 
 ---
 
@@ -120,15 +121,22 @@ src/
 
 ## Production & EAS Release Builds
 
-SpendLy ships with [`eas.json`](eas.json) preconfigured for three release channels:
+SpendLy is configured for Expo owner **`rupa4789`** (`app.json`) and ships with [`eas.json`](eas.json) preconfigured for three release channels:
 
-- **Development Build** (internal device testing with native modules):
-  ```bash
-  npx eas-cli@latest build --profile development --platform android
-  ```
-- **Preview Build** (distributable Android APK):
+1. **Log in and link the project once** (under `@rupa4789`):
+   ```bash
+   npx eas-cli@latest login
+   npx eas-cli@latest init
+   ```
+
+2. **Build & install**:
+- **Preview Build** (installable Android APK with on-device `READ_SMS` inbox scraping):
   ```bash
   npx eas-cli@latest build --profile preview --platform android
+  ```
+- **Development Build** (internal device testing with Expo Dev Client + native modules):
+  ```bash
+  npx eas-cli@latest build --profile development --platform android
   ```
 - **Production Build** (Play Store AAB / App Store IPA with `autoIncrement`):
   ```bash

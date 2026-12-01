@@ -10,6 +10,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { GroupColors } from '@/constants/theme';
+import { INDIAN_BANKS } from '@/domain/bank-catalog';
 
 import {
   generateId,
@@ -916,22 +917,13 @@ const DEFAULT_GROUPS = [
   { name: 'Other', color: GroupColors.Other, icon: 'tag' },
 ] as const;
 
-const DEFAULT_BANKS = [
-  {
-    id: 'sbi',
-    name: 'State Bank of India',
-    enabled: true,
-    senderIds: ['SBIINB', 'SBIPSG', 'ATMSBI', 'SBISMS', 'CBSSBI', 'SBIPAY'],
-    appPackages: ['com.sbi.upi', 'com.sbi.lotusintouch'],
-  },
-  {
-    id: 'axis',
-    name: 'Axis Bank',
-    enabled: false,
-    senderIds: ['AXISBK', 'AxisBk', 'AXISBNK', 'AXIS', 'AxisPG'],
-    appPackages: ['com.axis.mobile'],
-  },
-] as const;
+const DEFAULT_BANKS = INDIAN_BANKS.map((bank) => ({
+  id: bank.id,
+  name: bank.name,
+  enabled: bank.id === 'sbi',
+  senderIds: [...bank.senderIds],
+  appPackages: [...bank.appPackages],
+}));
 
 const STARTER_RULES = [
   { pattern: 'swiggy', groupName: 'Food', matchType: 'contains' as const, priority: 10 },

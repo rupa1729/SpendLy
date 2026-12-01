@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { BankSyncSheet } from '@/components/dashboard/bank-sync-sheet';
 import { GroupCards, buildGroupRows } from '@/components/dashboard/group-cards';
 import { AddSheet, EditSheet, QuickTagSheet } from '@/components/dashboard/sheets';
 import { SummaryCards } from '@/components/dashboard/summary-cards';
@@ -39,16 +40,19 @@ import {
   type TransactionFilter,
 } from '@/domain/dashboard';
 import { totalMonthlySetAside } from '@/domain/goals';
+import { findBankPreset } from '@/domain/bank-catalog';
 import { useDashboardData, type DashboardData } from '@/hooks/use-dashboard-data';
 import { useGoals } from '@/hooks/use-goals-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
+import { getSavedSyncConfig, type SavedSyncConfig } from '@/services/bank-sync-service';
 
 type SheetState =
   | { kind: 'none' }
   | { kind: 'edit'; txnId: string }
   | { kind: 'quickTag' }
-  | { kind: 'add' };
+  | { kind: 'add' }
+  | { kind: 'sync' };
 
 const EMPTY_MESSAGES: Record<TransactionFilter, string> = {
   all: 'No transactions yet. Add your first transaction to start tracking.',
@@ -96,6 +100,27 @@ export default function DashboardScreen() {
   );
 
   const [sheet, setSheet] = useState<SheetState>({ kind: 'none' });
+  const [syncConfig, setSyncConfig] = useState<SavedSyncConfig | null>(null);
+
+  const reloadSyncConfig = useCallback(() => {
+    getSavedSyncConfig()
+      .then(setSyncConfig)
+      .catch(() => {
+        // Ignore config read errors.
+      });
+  }, []);
+
+  useEffect(() => {
+    reloadSyncConfig();
+  }, [reloadSyncConfig]);
+
+  const subtitle = useMemo(() => {
+    if (syncConfig?.mode === 'live') {
+      const bank = findBankPreset(syncConfig.bankId);
+      return `${bank?.name ?? syncConfig.bankId.toUpperCase()} · Synced from ${syncConfig.salaryDateIso}`;
+    }
+    return 'Salary-cycle cashflow and daily ledger';
+  }, [syncConfig]);
 
   return (
     <ThemedView style={styles.root}>
@@ -106,20 +131,31 @@ export default function DashboardScreen() {
           <View style={styles.titleBlock}>
             <ThemedText type="subtitle">Dashboard</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Salary-cycle cashflow and daily ledger
+              {subtitle}
             </ThemedText>
           </View>
           <View style={styles.headerActions}>
             {state.status === 'ready' ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add transaction"
-                onPress={() => setSheet({ kind: 'add' })}
-                style={styles.primaryAction}>
-                <ThemedText type="smallBold" style={styles.primaryActionText}>
-                  {isDesktop ? '+ Add transaction' : '+ Add'}
-                </ThemedText>
-              </Pressable>
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Sync bank SMS"
+                  onPress={() => setSheet({ kind: 'sync' })}
+                  style={styles.syncAction}>
+                  <ThemedText type="smallBold" style={styles.syncActionText}>
+                    {isDesktop ? 'Sync Bank SMS' : 'Sync'}
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add transaction"
+                  onPress={() => setSheet({ kind: 'add' })}
+                  style={styles.primaryAction}>
+                  <ThemedText type="smallBold" style={styles.primaryActionText}>
+                    {isDesktop ? '+ Add transaction' : '+ Add'}
+                  </ThemedText>
+                </Pressable>
+              </>
             ) : null}
             {!isDesktop || Platform.OS !== 'web' ? (
               <Link href="/settings" asChild>
@@ -141,6 +177,7 @@ export default function DashboardScreen() {
             isDesktop={isDesktop}
             sheet={sheet}
             setSheet={setSheet}
+            onSynced={reloadSyncConfig}
           />
         ) : (
           <StatusMessage status={state.status} />
@@ -184,12 +221,14 @@ function ReadyDashboard({
   isDesktop,
   sheet,
   setSheet,
+  onSynced,
 }: {
   data: DashboardData;
   setAsidePaise: number;
   isDesktop: boolean;
   sheet: SheetState;
   setSheet: (next: SheetState) => void;
+  onSynced: () => void;
 }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -372,6 +411,9 @@ function ReadyDashboard({
       {sheet.kind === 'add' ? (
         <AddSheet cycleId={cycle.id} groups={groups} onClose={close} />
       ) : null}
+      {sheet.kind === 'sync' ? (
+        <BankSyncSheet onClose={close} onSynced={onSynced} />
+      ) : null}
     </>
   );
 }
@@ -414,6 +456,19 @@ const createStyles = (theme: ThemePalette) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: Spacing.two,
+  },
+  syncAction: {
+    minHeight: ControlSize.buttonHeight,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.small,
+    backgroundColor: theme.pastelSky,
+    borderWidth: BorderWidth.hairline,
+    borderColor: theme.pastelSkyBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  syncActionText: {
+    color: theme.savings,
   },
   primaryAction: {
     minHeight: ControlSize.buttonHeight,

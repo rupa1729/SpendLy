@@ -2,12 +2,14 @@
   "expo": {
     "name": "SpendLy",
     "slug": "SpendLy",
+    "owner": "rupa4789",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "spendly",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.sairupathota.spendly",
       "icon": "./assets/expo.icon"
     },
     "android": {
@@ -46,7 +48,8 @@
         {
           "color": "#5B3DF5"
         }
-      ]
+      ],
+      "./plugins/with-android-sms-reader"
     ],
     "experiments": {
       "typedRoutes": true,
