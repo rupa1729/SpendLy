@@ -42,12 +42,17 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --port 3000",
+    "dev": "expo start --port 3000",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web",
+    "web": "expo start --web --port 3000",
+    "build": "expo export --platform web",
+    "build:web": "expo export --platform web",
+    "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "jest"
+    "test": "jest",
+    "validate": "npm run typecheck && npm run lint && npm test"
   },
   "jest": {
     "preset": "jest-expo",

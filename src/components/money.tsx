@@ -1,9 +1,9 @@
-import type { TextProps } from 'react-native';
+import { StyleSheet, type TextProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import type { ThemeColor } from '@/constants/theme';
+import { Fonts, type ThemeColor } from '@/constants/theme';
 
-export type MoneyTone = 'income' | 'expense' | 'savings' | 'neutral';
+export type MoneyTone = 'income' | 'expense' | 'savings' | 'warning' | 'danger' | 'neutral';
 
 export type MoneyProps = Omit<TextProps, 'children'> & {
   /** Amount in rupees (not paise). */
@@ -14,13 +14,15 @@ export type MoneyProps = Omit<TextProps, 'children'> & {
   showSign?: boolean;
   /** Drop the paise part (e.g. `₹1,25,000`). Defaults to true. */
   hideDecimals?: boolean;
-  type?: 'default' | 'small' | 'smallBold' | 'subtitle' | 'title';
+  type?: 'default' | 'small' | 'smallBold' | 'sectionTitle' | 'subtitle' | 'title' | 'caption';
 };
 
 const toneColor: Record<MoneyTone, ThemeColor> = {
   income: 'income',
   expense: 'expense',
   savings: 'savings',
+  warning: 'warning',
+  danger: 'danger',
   neutral: 'text',
 };
 
@@ -50,14 +52,28 @@ export function Money({
   showSign = false,
   hideDecimals = true,
   type = 'default',
+  style,
   ...rest
 }: MoneyProps) {
   const sign = amount < 0 ? '-' : showSign && amount > 0 ? '+' : '';
 
   return (
-    <ThemedText type={type} themeColor={toneColor[tone]} {...rest}>
+    <ThemedText
+      type={type}
+      themeColor={toneColor[tone]}
+      tabular
+      style={[styles.money, style]}
+      {...rest}>
       {sign}
       {formatINR(amount, hideDecimals)}
     </ThemedText>
   );
 }
+
+const styles = StyleSheet.create({
+  money: {
+    fontFamily: Fonts?.mono,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.3,
+  },
+});

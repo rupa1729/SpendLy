@@ -1,55 +1,84 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import {
+  BorderWidth,
+  ControlSize,
+  DesktopBreakpoint,
+  Radius,
+  Spacing,
+  type ThemePalette,
+} from '@/constants/theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 export type SheetProps = {
   title: string;
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
 };
 
 /**
- * Simple bottom sheet built from the React Native `Modal`. Mount it only while it
- * should be visible; closing unmounts it, which also resets any form state.
- * `statusBarTranslucent` is required for `navigationBarTranslucent` on Android.
+ * Responsive modal sheet: renders as a clean centered dialog on desktop web
+ * and an ergonomic bottom sheet on mobile viewports.
  */
-export function Sheet({ title, onClose, children }: SheetProps) {
-  const theme = useTheme();
+export function Sheet({ title, subtitle, onClose, children }: SheetProps) {
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= DesktopBreakpoint;
 
   return (
     <Modal
       visible
       transparent
-      animationType="slide"
+      animationType={isDesktop ? 'fade' : 'slide'}
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.fill, isDesktop ? styles.desktopCenter : styles.mobileBottom]}>
         <Pressable
           style={styles.backdrop}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel="Close sheet"
         />
         <View
           style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.backgroundElement,
-              paddingBottom: insets.bottom + Spacing.three,
-            },
+            styles.sheetBase,
+            isDesktop
+              ? styles.desktopSheet
+              : [styles.mobileSheet, { paddingBottom: insets.bottom + Spacing.three }],
           ]}>
-          <View style={[styles.grabber, { backgroundColor: theme.border }]} />
+          {!isDesktop ? <View style={styles.grabber} /> : null}
           <View style={styles.header}>
-            <ThemedText type="subtitle" style={styles.title} numberOfLines={1}>
-              {title}
-            </ThemedText>
-            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={Spacing.two}>
+            <View style={styles.titleBlock}>
+              <ThemedText type="sectionTitle" numberOfLines={1}>
+                {title}
+              </ThemedText>
+              {subtitle ? (
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {subtitle}
+                </ThemedText>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Close ${title}`}
+              onPress={onClose}
+              style={styles.closeButton}>
               <ThemedText type="smallBold" themeColor="primary">
                 Close
               </ThemedText>
@@ -67,42 +96,75 @@ export function Sheet({ title, onClose, children }: SheetProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemePalette) => ({
   fill: {
     flex: 1,
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(14, 11, 26, 0.55)',
+  mobileBottom: {
+    justifyContent: 'flex-end' as const,
   },
-  sheet: {
-    maxHeight: '88%',
+  desktopCenter: {
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    padding: Spacing.four,
+  },
+  backdrop: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: theme.backdrop,
+  },
+  sheetBase: {
+    backgroundColor: theme.backgroundElement,
+    borderColor: theme.border,
+    borderWidth: BorderWidth.hairline,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+  },
+  mobileSheet: {
+    width: '100%' as const,
+    maxHeight: '88%' as const,
     borderTopLeftRadius: Radius.large,
     borderTopRightRadius: Radius.large,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
+  },
+  desktopSheet: {
+    width: '100%' as const,
+    maxWidth: 520,
+    maxHeight: '86%' as const,
+    borderRadius: Radius.large,
+    paddingBottom: Spacing.four,
   },
   grabber: {
-    alignSelf: 'center',
+    alignSelf: 'center' as const,
     width: 40,
-    height: 4,
+    height: Spacing.one,
     borderRadius: Radius.pill,
-    marginBottom: Spacing.two,
+    backgroundColor: theme.border,
+    marginBottom: Spacing.twoHalf,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: Spacing.two,
-    paddingBottom: Spacing.two,
+    paddingBottom: Spacing.three,
+    borderBottomWidth: BorderWidth.hairline,
+    borderBottomColor: theme.borderSubtle,
   },
-  title: {
+  titleBlock: {
     flex: 1,
-    fontSize: 24,
-    lineHeight: 32,
+    gap: Spacing.half,
+  },
+  closeButton: {
+    minHeight: ControlSize.compactButtonHeight,
+    paddingHorizontal: Spacing.two,
+    justifyContent: 'center' as const,
   },
   body: {
     gap: Spacing.three,
+    paddingTop: Spacing.three,
     paddingBottom: Spacing.two,
   },
 });

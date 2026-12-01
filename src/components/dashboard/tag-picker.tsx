@@ -1,14 +1,23 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { FormField } from '@/components/dashboard/form-field';
 import { GroupChip } from '@/components/group-chip';
 import { ThemedText } from '@/components/themed-text';
-import { ChartPalette, GroupColors, Radius, Spacing } from '@/constants/theme';
+import {
+  BorderWidth,
+  ChartPalette,
+  ControlSize,
+  GroupColors,
+  Radius,
+  Spacing,
+  type ThemePalette,
+} from '@/constants/theme';
 import type { Group } from '@/db/types';
 import { MAX_TAG_NAME_LENGTH } from '@/domain/dashboard';
 import { useDashboardActions } from '@/hooks/use-dashboard-actions';
 import { useTheme } from '@/hooks/use-theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 const SWATCHES: readonly string[] = Array.from(
   new Set([...Object.values(GroupColors), ...ChartPalette])
@@ -18,18 +27,19 @@ export type TagPickerProps = {
   groups: Group[];
   selectedId: string | null;
   onSelect: (groupId: string | null) => void;
-  /** Show an "Untagged" chip so the selection can be cleared. */
+  /** Show an "Untagged" option so the selection can be cleared. */
   allowNone?: boolean;
 };
 
 type Editor = { mode: 'create' } | { mode: 'edit'; group: Group } | null;
 
 /**
- * Tag chips with inline create, rename and recolor. Edits go through the cached group
- * service, so every chip and list on the Dashboard updates immediately.
+ * Interactive tag selector with inline create, rename, and recolor.
+ * Writes flow through CachedGroupService so every screen reflects changes immediately.
  */
 export function TagPicker({ groups, selectedId, onSelect, allowNone = false }: TagPickerProps) {
   const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const actions = useDashboardActions();
   const [editing, setEditing] = useState(false);
   const [editor, setEditor] = useState<Editor>(null);
@@ -95,7 +105,7 @@ export function TagPicker({ groups, selectedId, onSelect, allowNone = false }: T
             setEditing(false);
             open({ mode: 'create' });
           }}
-          hitSlop={Spacing.two}>
+          style={styles.textAction}>
           <ThemedText type="smallBold" themeColor="primary">
             + New tag
           </ThemedText>
@@ -106,20 +116,20 @@ export function TagPicker({ groups, selectedId, onSelect, allowNone = false }: T
             setEditing((v) => !v);
             setEditor(null);
           }}
-          hitSlop={Spacing.two}>
+          style={styles.textAction}>
           <ThemedText type="smallBold" themeColor="primary">
             {editing ? 'Done editing' : 'Edit tags'}
           </ThemedText>
         </Pressable>
       </View>
       {editing && !editor ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Tap a tag to rename or recolor it.
+        <ThemedText type="caption" themeColor="textSecondary">
+          Tap any tag above to rename or change its color.
         </ThemedText>
       ) : null}
 
       {editor ? (
-        <View style={[styles.editor, { borderColor: theme.border, backgroundColor: theme.background }]}>
+        <View style={styles.editor}>
           <FormField
             label={editor.mode === 'create' ? 'New tag name' : 'Tag name'}
             value={name}
@@ -129,23 +139,29 @@ export function TagPicker({ groups, selectedId, onSelect, allowNone = false }: T
             error={error ?? undefined}
           />
           <View style={styles.swatches}>
-            {SWATCHES.map((c) => (
-              <Pressable
-                key={c}
-                accessibilityRole="button"
-                accessibilityLabel={`Color ${c}`}
-                accessibilityState={{ selected: c === color }}
-                onPress={() => setColor(c)}
-                style={[
-                  styles.swatch,
-                  { backgroundColor: c },
-                  c === color ? { borderColor: theme.text, borderWidth: 3 } : null,
-                ]}
-              />
-            ))}
+            {SWATCHES.map((c) => {
+              const isSelected = c === color;
+              return (
+                <Pressable
+                  key={c}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Color ${c}`}
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => setColor(c)}
+                  style={[
+                    styles.swatch,
+                    { backgroundColor: c },
+                    isSelected ? styles.swatchSelected : null,
+                  ]}
+                />
+              );
+            })}
           </View>
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => setEditor(null)}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditor(null)}
+              style={styles.textAction}>
               <ThemedText type="smallBold" themeColor="textSecondary">
                 Cancel
               </ThemedText>
@@ -154,7 +170,7 @@ export function TagPicker({ groups, selectedId, onSelect, allowNone = false }: T
               accessibilityRole="button"
               disabled={busy}
               onPress={save}
-              style={[styles.save, { backgroundColor: color, opacity: busy ? 0.6 : 1 }]}>
+              style={[styles.saveButton, busy ? styles.busy : null]}>
               <ThemedText type="smallBold" style={styles.saveText}>
                 {editor.mode === 'create' ? 'Create tag' : 'Save tag'}
               </ThemedText>
@@ -166,44 +182,62 @@ export function TagPicker({ groups, selectedId, onSelect, allowNone = false }: T
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemePalette) => ({
   wrap: {
     gap: Spacing.two,
   },
   chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: Spacing.two,
   },
   actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+  },
+  textAction: {
+    minHeight: ControlSize.compactButtonHeight,
+    justifyContent: 'center' as const,
+    paddingHorizontal: Spacing.one,
   },
   editor: {
-    borderWidth: 1,
+    borderWidth: BorderWidth.hairline,
+    borderColor: theme.border,
+    backgroundColor: theme.backgroundSubtle,
     borderRadius: Radius.medium,
     padding: Spacing.three,
     gap: Spacing.three,
   },
   swatches: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: Spacing.two,
   },
   swatch: {
-    width: 32,
-    height: 32,
+    width: Spacing.five,
+    height: Spacing.five,
     borderRadius: Radius.pill,
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: 'transparent',
   },
-  save: {
-    borderRadius: Radius.pill,
-    paddingVertical: Spacing.two,
+  swatchSelected: {
+    borderColor: theme.text,
+    borderWidth: 3,
+  },
+  saveButton: {
+    backgroundColor: theme.primaryAction,
+    borderWidth: BorderWidth.hairline,
+    borderColor: theme.primaryActionBorder,
+    borderRadius: Radius.small,
+    minHeight: ControlSize.compactButtonHeight,
     paddingHorizontal: Spacing.four,
+    justifyContent: 'center' as const,
   },
   saveText: {
-    color: '#FFFFFF',
+    color: theme.onPrimaryAction,
+  },
+  busy: {
+    opacity: 0.6,
   },
 });

@@ -196,41 +196,29 @@ export async function seedDemoData(db: SQLiteDatabase): Promise<void> {
     activeCycle = cycleRes.data;
   }
 
-  // 2. Check or create previous closed cycle summary. The summary has a foreign key to
-  // its cycle, so the closed cycle row must exist first.
-  const existingSummary = await cycleSummaryRepo.getByCycleId('demo-cycle-prev');
-  if (!existingSummary) {
-    if (!(await cycleRepo.getById('demo-cycle-prev'))) {
-      await cycleRepo.create({
-        id: 'demo-cycle-prev',
-        startDate: prevCycleStart,
-        endDate: prevCycleEnd,
-        salaryAmount: rupeesToPaise(125000),
-        openingBalance: rupeesToPaise(28000),
-        status: 'closed',
-      });
-    }
+  // 2. Check or create previous closed cycle summaries (3 months for MoM trends).
+  const foodId = groupByName.get('Food') ?? 'food';
+  const travelId = groupByName.get('Travel') ?? 'travel';
+  const rentId = groupByName.get('Rent') ?? 'rent';
+  const billsId = groupByName.get('Bills') ?? 'bills';
+  const shoppingId = groupByName.get('Shopping') ?? 'shopping';
+  const healthId = groupByName.get('Health') ?? 'health';
+  const entertainmentId = groupByName.get('Entertainment') ?? 'entertainment';
 
-    const foodId = groupByName.get('Food') ?? 'food';
-    const travelId = groupByName.get('Travel') ?? 'travel';
-    const rentId = groupByName.get('Rent') ?? 'rent';
-    const billsId = groupByName.get('Bills') ?? 'bills';
-    const shoppingId = groupByName.get('Shopping') ?? 'shopping';
-    const healthId = groupByName.get('Health') ?? 'health';
-    const entertainmentId = groupByName.get('Entertainment') ?? 'entertainment';
-
-    await cycleSummaryRepo.create({
-      id: 'demo-summary-prev',
-      cycleId: 'demo-cycle-prev',
+  const historicalCycles = [
+    {
+      id: 'demo-cycle-prev',
+      summaryId: 'demo-summary-prev',
       startDate: prevCycleStart,
       endDate: prevCycleEnd,
-      salaryAmount: rupeesToPaise(125000),
-      openingBalance: rupeesToPaise(28000),
-      income: rupeesToPaise(125000),
-      expenses: rupeesToPaise(78500),
-      savings: rupeesToPaise(46500),
-      closingBalance: rupeesToPaise(74500),
-      groupTotals: {
+      salary: 125000,
+      opening: 28000,
+      income: 125000,
+      expenses: 78500,
+      savings: 46500,
+      closing: 74500,
+      count: 42,
+      totals: {
         [rentId]: rupeesToPaise(28000),
         [foodId]: rupeesToPaise(18500),
         [shoppingId]: rupeesToPaise(12000),
@@ -239,8 +227,82 @@ export async function seedDemoData(db: SQLiteDatabase): Promise<void> {
         [entertainmentId]: rupeesToPaise(4000),
         [healthId]: rupeesToPaise(2000),
       },
-      transactionCount: 42,
-    });
+    },
+    {
+      id: 'demo-cycle-prev-2',
+      summaryId: 'demo-summary-prev-2',
+      startDate: now - 74 * oneDay,
+      endDate: prevCycleStart - 1000,
+      salary: 125000,
+      opening: 19500,
+      income: 125000,
+      expenses: 84200,
+      savings: 40800,
+      closing: 60300,
+      count: 47,
+      totals: {
+        [rentId]: rupeesToPaise(28000),
+        [foodId]: rupeesToPaise(21400),
+        [shoppingId]: rupeesToPaise(14800),
+        [billsId]: rupeesToPaise(7900),
+        [travelId]: rupeesToPaise(6200),
+        [entertainmentId]: rupeesToPaise(3800),
+        [healthId]: rupeesToPaise(2100),
+      },
+    },
+    {
+      id: 'demo-cycle-prev-3',
+      summaryId: 'demo-summary-prev-3',
+      startDate: now - 105 * oneDay,
+      endDate: now - 74 * oneDay - 1000,
+      salary: 120000,
+      opening: 14000,
+      income: 120000,
+      expenses: 71800,
+      savings: 48200,
+      closing: 62200,
+      count: 38,
+      totals: {
+        [rentId]: rupeesToPaise(28000),
+        [foodId]: rupeesToPaise(16200),
+        [shoppingId]: rupeesToPaise(9500),
+        [billsId]: rupeesToPaise(7600),
+        [travelId]: rupeesToPaise(4800),
+        [entertainmentId]: rupeesToPaise(3200),
+        [healthId]: rupeesToPaise(2500),
+      },
+    },
+  ];
+
+  for (const h of historicalCycles) {
+    const existingSummary = await cycleSummaryRepo.getByCycleId(h.id);
+    if (!existingSummary) {
+      if (!(await cycleRepo.getById(h.id))) {
+        await cycleRepo.create({
+          id: h.id,
+          startDate: h.startDate,
+          endDate: h.endDate,
+          salaryAmount: rupeesToPaise(h.salary),
+          openingBalance: rupeesToPaise(h.opening),
+          status: 'closed',
+        });
+      }
+
+      await cycleSummaryRepo.create({
+        id: h.summaryId,
+        cycleId: h.id,
+        startDate: h.startDate,
+        endDate: h.endDate,
+        salaryAmount: rupeesToPaise(h.salary),
+        openingBalance: rupeesToPaise(h.opening),
+        income: rupeesToPaise(h.income),
+        expenses: rupeesToPaise(h.expenses),
+        savings: rupeesToPaise(h.savings),
+        closingBalance: rupeesToPaise(h.closing),
+        groupTotals: h.totals,
+        transactionCount: h.count,
+      });
+    }
   }
 
   // 3. Seed demo goals
@@ -251,16 +313,16 @@ export async function seedDemoData(db: SQLiteDatabase): Promise<void> {
       targetAmount: rupeesToPaise(35000),
       targetDate: now + 60 * oneDay,
       savedAmount: rupeesToPaise(18000),
-      color: '#06B6D4',
+      color: '#0891B2',
       icon: 'map-pin',
     });
 
     await goalRepo.addContribution({
       goalId: g1.data.id,
-      amount: rupeesToPaise(10000),
+      amount: rupeesToPaise(4000),
       timestamp: now - 10 * oneDay,
       cycleId: activeCycle.id,
-      notes: 'Initial monthly set-aside',
+      notes: 'Monthly set-aside transfer',
     });
 
     await goalRepo.create({
@@ -268,8 +330,17 @@ export async function seedDemoData(db: SQLiteDatabase): Promise<void> {
       targetAmount: rupeesToPaise(300000),
       targetDate: now + 300 * oneDay,
       savedAmount: rupeesToPaise(120000),
-      color: '#10B981',
+      color: '#059669',
       icon: 'shield',
+    });
+
+    await goalRepo.create({
+      name: 'MacBook Pro Upgrade',
+      targetAmount: rupeesToPaise(165000),
+      targetDate: now + 180 * oneDay,
+      savedAmount: rupeesToPaise(55000),
+      color: '#5B3DF5',
+      icon: 'laptop',
     });
   }
 

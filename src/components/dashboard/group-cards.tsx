@@ -1,11 +1,11 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Money } from '@/components/money';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing, type ThemePalette } from '@/constants/theme';
 import { paiseToRupees, type Group } from '@/db/types';
 import { UNTAGGED_GROUP_KEY } from '@/domain/aggregate';
-import { useTheme } from '@/hooks/use-theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 export type GroupCardRow = {
   groupId: string;
@@ -40,15 +40,23 @@ export function buildGroupRows(
     .sort((a, b) => b.totalPaise - a.totalPaise);
 }
 
-/** Horizontal strip of colored per-group expense cards. */
-export function GroupCards({ rows }: { rows: GroupCardRow[] }) {
-  const theme = useTheme();
+export type GroupCardsProps = {
+  rows: GroupCardRow[];
+  selectedGroupId?: string | null;
+  onSelectGroup?: (groupId: string | null) => void;
+};
+
+/** Horizontal strip of soft-pastel category cards with interactive tag filter support. */
+export function GroupCards({ rows, selectedGroupId = null, onSelectGroup }: GroupCardsProps) {
+  const styles = useThemedStyles(createStyles);
 
   if (rows.length === 0) {
     return (
-      <ThemedText themeColor="textSecondary">
-        No expenses yet this cycle. Add one to see your spending by tag.
-      </ThemedText>
+      <View style={styles.emptyCard}>
+        <ThemedText type="small" themeColor="textSecondary">
+          No debits recorded yet this cycle. Add an expense to see your category breakdown.
+        </ThemedText>
+      </View>
     );
   }
 
@@ -57,66 +65,97 @@ export function GroupCards({ rows }: { rows: GroupCardRow[] }) {
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.strip}>
-      {rows.map((row) => (
-        <View
-          key={row.groupId}
-          accessibilityLabel={`${row.name}, ${Math.round(row.share * 100)} percent of expenses`}
-          style={[
-            styles.card,
-            { backgroundColor: theme.backgroundElement, borderColor: row.color },
-          ]}>
-          <View style={[styles.badge, { backgroundColor: row.color }]}>
-            <ThemedText type="smallBold" style={styles.badgeText} numberOfLines={1}>
-              {row.name}
-            </ThemedText>
-          </View>
-          <Money amount={paiseToRupees(row.totalPaise)} tone="expense" type="smallBold" />
-          <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-            <View
-              style={[
-                styles.fill,
-                { width: `${Math.max(4, Math.round(row.share * 100))}%`, backgroundColor: row.color },
-              ]}
-            />
-          </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {Math.round(row.share * 100)}% of spend
-          </ThemedText>
-        </View>
-      ))}
+      {rows.map((row) => {
+        const selected = selectedGroupId === row.groupId;
+        const pct = Math.round(row.share * 100);
+        return (
+          <Pressable
+            key={row.groupId}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`Filter by ${row.name}, ${pct} percent of expenses`}
+            onPress={() => onSelectGroup?.(selected ? null : row.groupId)}
+            style={({ pressed }) => [
+              styles.card,
+              selected ? styles.cardSelected : styles.cardIdle,
+              pressed ? styles.pressed : null,
+            ]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.dot, { backgroundColor: row.color }]} />
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.flex}>
+                {row.name}
+              </ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary" tabular>
+                {pct}%
+              </ThemedText>
+            </View>
+            <Money amount={paiseToRupees(row.totalPaise)} tone="expense" type="default" />
+            <View style={styles.track}>
+              <View
+                style={[
+                  styles.fill,
+                  { width: `${Math.max(4, pct)}%`, backgroundColor: row.color },
+                ]}
+              />
+            </View>
+          </Pressable>
+        );
+      })}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemePalette) => ({
   strip: {
-    gap: Spacing.three,
-    paddingRight: Spacing.three,
+    gap: Spacing.twoHalf,
+    paddingRight: Spacing.two,
+  },
+  emptyCard: {
+    backgroundColor: theme.backgroundElement,
+    borderColor: theme.border,
+    borderWidth: BorderWidth.hairline,
+    borderRadius: Radius.medium,
+    padding: Spacing.three,
   },
   card: {
-    width: 160,
+    width: 176,
     borderRadius: Radius.medium,
-    borderWidth: 2,
+    borderWidth: BorderWidth.hairline,
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  badge: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    borderRadius: Radius.pill,
-    paddingVertical: Spacing.half,
-    paddingHorizontal: Spacing.two,
+  cardIdle: {
+    backgroundColor: theme.backgroundElement,
+    borderColor: theme.border,
   },
-  badgeText: {
-    color: '#FFFFFF',
+  cardSelected: {
+    backgroundColor: theme.backgroundSelected,
+    borderColor: theme.primary,
+  },
+  cardHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: Spacing.two,
+  },
+  dot: {
+    width: Spacing.two,
+    height: Spacing.two,
+    borderRadius: Radius.pill,
+  },
+  flex: {
+    flex: 1,
   },
   track: {
-    height: 6,
+    height: Spacing.oneHalf,
     borderRadius: Radius.pill,
-    overflow: 'hidden',
+    backgroundColor: theme.backgroundSubtle,
+    overflow: 'hidden' as const,
   },
   fill: {
-    height: '100%',
+    height: '100%' as const,
     borderRadius: Radius.pill,
+  },
+  pressed: {
+    opacity: 0.86,
   },
 });

@@ -1,8 +1,15 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { GroupColors, Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import {
+  BorderWidth,
+  ControlSize,
+  GroupColors,
+  Radius,
+  Spacing,
+  type ThemePalette,
+} from '@/constants/theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 export type GroupChipProps = {
   name: string;
@@ -17,46 +24,89 @@ export function groupColor(name: string): string {
   return name in GroupColors ? GroupColors[name as keyof typeof GroupColors] : GroupColors.Other;
 }
 
+/**
+ * Interactive tag selector button (for TagPicker / forms).
+ * Static read-only metadata in list rows renders as clean unboxed text.
+ */
 export function GroupChip({ name, color, selected = false, onPress }: GroupChipProps) {
-  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const tint = color ?? groupColor(name);
+
+  if (!onPress) {
+    return (
+      <View style={styles.inlineMeta}>
+        <View style={[styles.inlineDot, { backgroundColor: tint }]} />
+        <ThemedText type="caption" themeColor="textSecondary">
+          {name}
+        </ThemedText>
+      </View>
+    );
+  }
 
   return (
     <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole="button"
       accessibilityState={{ selected }}
-      disabled={!onPress}
       onPress={onPress}
-      style={[
-        styles.chip,
-        { borderColor: tint },
-        selected ? { backgroundColor: tint } : { backgroundColor: theme.backgroundElement },
+      style={({ pressed }) => [
+        styles.button,
+        selected
+          ? [styles.buttonSelected, { borderColor: tint }]
+          : styles.buttonIdle,
+        pressed ? styles.pressed : null,
       ]}>
-      <View style={[styles.dot, { backgroundColor: selected ? theme.backgroundElement : tint }]} />
-      <ThemedText type="smallBold" style={selected ? styles.selectedText : undefined}>
+      <View style={[styles.dot, { backgroundColor: tint }]} />
+      <ThemedText
+        type="smallBold"
+        style={selected ? styles.selectedText : styles.idleText}>
         {name}
       </ThemedText>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: Spacing.two,
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+const createStyles = (theme: ThemePalette) => ({
+  inlineMeta: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: Spacing.oneHalf,
+  },
+  inlineDot: {
+    width: Spacing.two,
+    height: Spacing.two,
     borderRadius: Radius.pill,
-    borderWidth: 1.5,
+  },
+  button: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    alignSelf: 'flex-start' as const,
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    minHeight: ControlSize.compactButtonHeight,
+    borderRadius: Radius.small,
+    borderWidth: BorderWidth.hairline,
+  },
+  buttonIdle: {
+    backgroundColor: theme.backgroundSubtle,
+    borderColor: theme.border,
+  },
+  buttonSelected: {
+    backgroundColor: theme.primaryAction,
+    borderWidth: BorderWidth.strong,
   },
   dot: {
-    width: 8,
-    height: 8,
+    width: Spacing.two,
+    height: Spacing.two,
     borderRadius: Radius.pill,
   },
   selectedText: {
-    color: '#FFFFFF',
+    color: theme.onPrimaryAction,
+  },
+  idleText: {
+    color: theme.text,
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

@@ -7,11 +7,13 @@ import { getCacheServices } from '@/cache/cache-services';
 import {
   addManualTransaction,
   createTag,
+  deleteTransaction,
   quickTagTransaction,
   saveTransactionEdit,
   updateTag,
   type DashboardServices,
 } from '@/cache/dashboard-actions';
+
 type Rest<F> = F extends (first: DashboardServices, ...rest: infer R) => unknown ? R : never;
 
 function services(): DashboardServices {
@@ -23,6 +25,7 @@ const actions = {
   saveEdit: (...a: Rest<typeof saveTransactionEdit>) => saveTransactionEdit(services(), ...a),
   quickTag: (...a: Rest<typeof quickTagTransaction>) => quickTagTransaction(services(), ...a),
   addManual: (...a: Rest<typeof addManualTransaction>) => addManualTransaction(services(), ...a),
+  removeTxn: (...a: Rest<typeof deleteTransaction>) => deleteTransaction(services(), ...a),
   createTag: (...a: Rest<typeof createTag>) => createTag(services(), ...a),
   updateTag: (...a: Rest<typeof updateTag>) => updateTag(services(), ...a),
 };

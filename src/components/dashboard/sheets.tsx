@@ -1,12 +1,19 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 
 import { FormField } from '@/components/dashboard/form-field';
 import { Sheet } from '@/components/dashboard/sheet';
 import { TagPicker } from '@/components/dashboard/tag-picker';
+import { Money } from '@/components/money';
 import { ThemedText } from '@/components/themed-text';
-import { Brand, Radius, Spacing } from '@/constants/theme';
-import type { Group, Transaction, TransactionType } from '@/db/types';
+import {
+  BorderWidth,
+  ControlSize,
+  Radius,
+  Spacing,
+  type ThemePalette,
+} from '@/constants/theme';
+import { paiseToRupees, type Group, type Transaction, type TransactionType } from '@/db/types';
 import {
   MAX_MERCHANT_LENGTH,
   MAX_NOTES_LENGTH,
@@ -14,16 +21,26 @@ import {
 } from '@/domain/dashboard';
 import { useDashboardActions } from '@/hooks/use-dashboard-actions';
 import { useTheme } from '@/hooks/use-theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 type Errors = { amount?: string; merchant?: string; notes?: string; general?: string };
 
-function SaveButton({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
+function PrimaryButton({
+  label,
+  busy,
+  onPress,
+}: {
+  label: string;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
       disabled={busy}
       onPress={onPress}
-      style={[styles.save, { opacity: busy ? 0.6 : 1 }]}>
+      style={[styles.saveButton, busy ? styles.disabled : null]}>
       <ThemedText type="smallBold" style={styles.saveText}>
         {busy ? 'Saving…' : label}
       </ThemedText>
@@ -42,21 +59,23 @@ function RuleToggle({
   merchant: string;
   disabled: boolean;
 }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.toggleRow}>
       <View style={styles.flex}>
         <ThemedText type="smallBold">Apply to all from this merchant</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="caption" themeColor="textSecondary">
           {disabled
             ? 'Pick a tag first.'
-            : `Remember “${merchant.trim() || 'this merchant'}” and tag its untagged transactions.`}
+            : `Remember “${merchant.trim() || 'this merchant'}” and auto-tag its untagged entries.`}
         </ThemedText>
       </View>
       <Switch
         value={value && !disabled}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: Brand.violet }}
+        trackColor={{ false: theme.border, true: theme.primaryProgress }}
         accessibilityLabel="Apply to all from this merchant"
       />
     </View>
@@ -64,7 +83,7 @@ function RuleToggle({
 }
 
 // ---------------------------------------------------------------------------
-// Edit
+// Edit Transaction Sheet
 // ---------------------------------------------------------------------------
 
 export type EditSheetProps = {
@@ -73,14 +92,15 @@ export type EditSheetProps = {
   onClose: () => void;
 };
 
-/** Edit a transaction's tag, merchant, amount and notes. */
 export function EditSheet({ txn, groups, onClose }: EditSheetProps) {
+  const styles = useThemedStyles(createStyles);
   const actions = useDashboardActions();
   const [amountText, setAmountText] = useState(paiseToInputText(txn.amount));
   const [merchant, setMerchant] = useState(txn.merchant);
   const [notes, setNotes] = useState(txn.notes ?? '');
   const [groupId, setGroupId] = useState<string | null>(txn.groupId || null);
   const [applyToMerchant, setApplyToMerchant] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
@@ -99,11 +119,20 @@ export function EditSheet({ txn, groups, onClose }: EditSheetProps) {
     else setErrors(result.errors);
   };
 
+  const handleDelete = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await actions.removeTxn(txn.id);
+    setBusy(false);
+    if (result.ok) onClose();
+    else setErrors(result.errors);
+  };
+
   return (
-    <Sheet title="Edit transaction" onClose={onClose}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {txn.type === 'credit' ? 'Credit' : 'Debit'} · {txn.source}
-      </ThemedText>
+    <Sheet
+      title="Edit transaction"
+      subtitle={`${txn.type === 'credit' ? 'Credit' : 'Debit'} · Source: ${txn.source}`}
+      onClose={onClose}>
       <FormField
         label="Amount (₹)"
         value={amountText}
@@ -142,17 +171,52 @@ export function EditSheet({ txn, groups, onClose }: EditSheetProps) {
           {errors.general}
         </ThemedText>
       ) : null}
-      <SaveButton label="Save changes" busy={busy} onPress={save} />
+      <PrimaryButton label="Save changes" busy={busy} onPress={save} />
+
+      {confirmDelete ? (
+        <View style={styles.dangerConfirmBox}>
+          <ThemedText type="caption" themeColor="danger">
+            Permanently remove this transaction from the active cycle?
+          </ThemedText>
+          <View style={styles.dangerActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setConfirmDelete(false)}
+              style={styles.cancelInline}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                Cancel
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={handleDelete}
+              style={styles.dangerButton}>
+              <ThemedText type="smallBold" style={styles.dangerButtonText}>
+                Confirm delete
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setConfirmDelete(true)}
+          style={styles.deleteLink}>
+          <ThemedText type="smallBold" themeColor="expense">
+            Delete transaction
+          </ThemedText>
+        </Pressable>
+      )}
     </Sheet>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Quick tag
+// Quick Tag Sheet
 // ---------------------------------------------------------------------------
 
 export type QuickTagSheetProps = {
-  /** Untagged transactions, newest first. The sheet works through them one by one. */
   queue: Transaction[];
   groups: Group[];
   onClose: () => void;
@@ -160,16 +224,14 @@ export type QuickTagSheetProps = {
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
 
-/** Walks through untagged transactions: pick a tag, optionally remember the merchant. */
 export function QuickTagSheet({ queue, groups, onClose }: QuickTagSheetProps) {
+  const styles = useThemedStyles(createStyles);
   const actions = useDashboardActions();
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // The queue shrinks as the cache updates after each tag, so the current item is the
-  // first one that is not skipped.
   const current = queue.find((t) => !skipped.has(t.id));
   const remaining = queue.filter((t) => !skipped.has(t.id)).length;
 
@@ -183,26 +245,28 @@ export function QuickTagSheet({ queue, groups, onClose }: QuickTagSheetProps) {
   };
 
   return (
-    <Sheet title="Quick tag" onClose={onClose}>
+    <Sheet
+      title="Quick tag"
+      subtitle={current ? `${remaining} untagged remaining` : 'Inbox clear'}
+      onClose={onClose}>
       {current ? (
         <>
-          <ThemedText type="small" themeColor="textSecondary">
-            {remaining} left to tag
-          </ThemedText>
-          <View style={styles.summary}>
+          <View style={styles.summaryBox}>
             <View style={styles.flex}>
               <ThemedText type="smallBold" numberOfLines={2}>
                 {current.merchant}
               </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {dateFormat.format(current.timestamp)}
+              <ThemedText type="caption" themeColor="textSecondary">
+                {dateFormat.format(current.timestamp)} · {current.source}
               </ThemedText>
             </View>
-            <ThemedText
+            <Money
+              amount={paiseToRupees(current.type === 'credit' ? current.amount : -current.amount)}
+              tone={current.type === 'credit' ? 'income' : 'expense'}
+              showSign
+              hideDecimals={false}
               type="smallBold"
-              themeColor={current.type === 'credit' ? 'income' : 'expense'}>
-              {current.type === 'credit' ? '+' : '-'}₹{paiseToInputText(current.amount)}
-            </ThemedText>
+            />
           </View>
           <TagPicker groups={groups} selectedId={null} onSelect={tag} />
           <RuleToggle
@@ -218,17 +282,20 @@ export function QuickTagSheet({ queue, groups, onClose }: QuickTagSheetProps) {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => setSkipped((s) => new Set(s).add(current.id))}>
+            onPress={() => setSkipped((s) => new Set(s).add(current.id))}
+            style={styles.skipButton}>
             <ThemedText type="smallBold" themeColor="textSecondary">
-              Skip this one
+              Skip for now
             </ThemedText>
           </Pressable>
         </>
       ) : (
         <View style={styles.done}>
-          <ThemedText type="subtitle">All caught up</ThemedText>
-          <ThemedText themeColor="textSecondary">No untagged transactions left.</ThemedText>
-          <SaveButton label="Done" busy={false} onPress={onClose} />
+          <ThemedText type="sectionTitle">All caught up</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Every transaction in this cycle is categorized.
+          </ThemedText>
+          <PrimaryButton label="Done" busy={false} onPress={onClose} />
         </View>
       )}
     </Sheet>
@@ -236,7 +303,7 @@ export function QuickTagSheet({ queue, groups, onClose }: QuickTagSheetProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Add
+// Add Transaction Sheet
 // ---------------------------------------------------------------------------
 
 export type AddSheetProps = {
@@ -245,9 +312,8 @@ export type AddSheetProps = {
   onClose: () => void;
 };
 
-/** Manual add transaction. */
 export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
-  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const actions = useDashboardActions();
   const [type, setType] = useState<TransactionType>('debit');
   const [amountText, setAmountText] = useState('');
@@ -274,11 +340,10 @@ export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
   };
 
   return (
-    <Sheet title="Add transaction" onClose={onClose}>
+    <Sheet title="Add transaction" subtitle="Recorded in the active salary cycle" onClose={onClose}>
       <View style={styles.segment}>
         {(['debit', 'credit'] as const).map((t) => {
           const active = t === type;
-          const tint = t === 'debit' ? theme.expense : theme.income;
           return (
             <Pressable
               key={t}
@@ -287,10 +352,16 @@ export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
               onPress={() => setType(t)}
               style={[
                 styles.segmentItem,
-                { borderColor: tint, backgroundColor: active ? tint : 'transparent' },
+                active
+                  ? t === 'debit'
+                    ? styles.segmentDebitActive
+                    : styles.segmentCreditActive
+                  : styles.segmentIdle,
               ]}>
-              <ThemedText type="smallBold" style={active ? styles.saveText : { color: tint }}>
-                {t === 'debit' ? 'Expense' : 'Income'}
+              <ThemedText
+                type="smallBold"
+                style={t === 'debit' ? styles.debitLabel : styles.creditLabel}>
+                {t === 'debit' ? 'Expense (Debit)' : 'Income (Credit)'}
               </ThemedText>
             </Pressable>
           );
@@ -301,7 +372,7 @@ export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
         value={amountText}
         onChangeText={setAmountText}
         keyboardType="decimal-pad"
-        placeholder="0"
+        placeholder="0.00"
         error={errors.amount}
       />
       <FormField
@@ -309,7 +380,7 @@ export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
         value={merchant}
         onChangeText={setMerchant}
         maxLength={MAX_MERCHANT_LENGTH}
-        placeholder="Where or who"
+        placeholder="e.g. Third Wave Coffee"
         error={errors.merchant}
       />
       <FormField
@@ -318,6 +389,7 @@ export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
         onChangeText={setNotes}
         maxLength={MAX_NOTES_LENGTH}
         multiline
+        placeholder="Optional context"
         error={errors.notes}
         style={styles.notes}
       />
@@ -330,51 +402,128 @@ export function AddSheet({ cycleId, groups, onClose }: AddSheetProps) {
           {errors.general}
         </ThemedText>
       ) : null}
-      <SaveButton label="Add transaction" busy={busy} onPress={save} />
+      <PrimaryButton label="Save transaction" busy={busy} onPress={save} />
     </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemePalette) => ({
   flex: {
     flex: 1,
   },
   notes: {
     minHeight: 72,
-    textAlignVertical: 'top',
+    textAlignVertical: 'top' as const,
   },
-  save: {
-    backgroundColor: Brand.violet,
-    borderRadius: Radius.pill,
-    paddingVertical: Spacing.three,
-    alignItems: 'center',
+  saveButton: {
+    backgroundColor: theme.primaryAction,
+    borderWidth: BorderWidth.hairline,
+    borderColor: theme.primaryActionBorder,
+    borderRadius: Radius.small,
+    minHeight: ControlSize.buttonHeight,
+    paddingHorizontal: Spacing.four,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   saveText: {
-    color: '#FFFFFF',
+    color: theme.onPrimaryAction,
+  },
+  dangerButtonText: {
+    color: theme.onPrimary,
+  },
+  disabled: {
+    opacity: 0.6,
   },
   toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: Spacing.three,
+    backgroundColor: theme.backgroundSubtle,
+    borderRadius: Radius.medium,
+    padding: Spacing.three,
   },
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  summaryBox: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: Spacing.three,
+    backgroundColor: theme.pastelPeach,
+    borderColor: theme.pastelPeachBorder,
+    borderWidth: BorderWidth.hairline,
+    borderRadius: Radius.medium,
+    padding: Spacing.three,
+  },
+  skipButton: {
+    alignSelf: 'center' as const,
+    minHeight: ControlSize.compactButtonHeight,
+    justifyContent: 'center' as const,
+    paddingHorizontal: Spacing.three,
   },
   done: {
     gap: Spacing.three,
     paddingVertical: Spacing.three,
   },
   segment: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: Spacing.two,
   },
   segmentItem: {
     flex: 1,
-    alignItems: 'center',
-    paddingVertical: Spacing.two,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    minHeight: ControlSize.buttonHeight,
+    borderRadius: Radius.small,
+    borderWidth: BorderWidth.hairline,
+  },
+  segmentIdle: {
+    backgroundColor: theme.backgroundSubtle,
+    borderColor: theme.border,
+  },
+  segmentDebitActive: {
+    backgroundColor: theme.expenseSoft,
+    borderColor: theme.expense,
+    borderWidth: BorderWidth.strong,
+  },
+  segmentCreditActive: {
+    backgroundColor: theme.incomeSoft,
+    borderColor: theme.income,
+    borderWidth: BorderWidth.strong,
+  },
+  debitLabel: {
+    color: theme.expense,
+  },
+  creditLabel: {
+    color: theme.income,
+  },
+  deleteLink: {
+    alignSelf: 'center' as const,
+    minHeight: ControlSize.compactButtonHeight,
+    justifyContent: 'center' as const,
+    paddingHorizontal: Spacing.three,
+  },
+  dangerConfirmBox: {
+    backgroundColor: theme.dangerSoft,
+    borderColor: theme.dangerBorder,
+    borderWidth: BorderWidth.hairline,
+    borderRadius: Radius.medium,
+    padding: Spacing.three,
+    gap: Spacing.twoHalf,
+  },
+  dangerActions: {
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
+    alignItems: 'center' as const,
+    gap: Spacing.three,
+  },
+  cancelInline: {
+    minHeight: ControlSize.compactButtonHeight,
+    justifyContent: 'center' as const,
+    paddingHorizontal: Spacing.two,
+  },
+  dangerButton: {
+    backgroundColor: theme.danger,
+    borderRadius: Radius.small,
+    minHeight: ControlSize.compactButtonHeight,
+    paddingHorizontal: Spacing.three,
+    justifyContent: 'center' as const,
   },
 });

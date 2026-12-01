@@ -23,7 +23,8 @@ import type { CachedGroupService, CachedRuleService } from './cached-group-servi
 import type { CachedTransactionService } from './cached-transaction-service';
 
 export interface DashboardServices {
-  transactions: Pick<CachedTransactionService, 'insert' | 'update' | 'getByCycle'>;
+  transactions: Pick<CachedTransactionService, 'insert' | 'update' | 'getByCycle'> &
+    Partial<Pick<CachedTransactionService, 'delete'>>;
   rules: Pick<CachedRuleService, 'getRules' | 'create' | 'update'>;
   groups: Pick<CachedGroupService, 'getAll' | 'create' | 'update'>;
 }
@@ -215,5 +216,21 @@ export async function updateTag(
     return { ok: true, group: data };
   } catch {
     return { ok: false, error: 'Could not save the tag. Please try again.' };
+  }
+}
+
+/** Deletes a transaction from SQLite and updates the cache delta. */
+export async function deleteTransaction(
+  svc: DashboardServices,
+  txnId: string
+): Promise<ActionResult> {
+  if (!svc.transactions.delete) {
+    return { ok: false, errors: { general: 'Delete is unavailable.' } };
+  }
+  try {
+    await svc.transactions.delete(txnId);
+    return { ok: true };
+  } catch {
+    return { ok: false, errors: { general: 'Could not delete transaction. Please try again.' } };
   }
 }

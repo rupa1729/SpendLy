@@ -1,16 +1,26 @@
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import {
+  BorderWidth,
+  ControlSize,
+  Radius,
+  Spacing,
+  Typography,
+  type ThemePalette,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 export type FormFieldProps = TextInputProps & {
   label: string;
   error?: string;
+  hint?: string;
 };
 
-export function FormField({ label, error, style, ...rest }: FormFieldProps) {
+export function FormField({ label, error, hint, style, ...rest }: FormFieldProps) {
   const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   return (
     <View style={styles.field}>
@@ -19,37 +29,45 @@ export function FormField({ label, error, style, ...rest }: FormFieldProps) {
       </ThemedText>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={theme.textSecondary}
-        style={[
-          styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.background,
-            borderColor: error ? theme.expense : theme.border,
-          },
-          style,
-        ]}
+        placeholderTextColor={theme.textMuted}
+        style={[styles.input, error ? styles.inputError : styles.inputNormal, style]}
         {...rest}
       />
       {error ? (
-        <ThemedText type="small" themeColor="expense">
+        <ThemedText type="caption" themeColor="expense" style={styles.errorText}>
           {error}
+        </ThemedText>
+      ) : hint ? (
+        <ThemedText type="caption" themeColor="textMuted">
+          {hint}
         </ThemedText>
       ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemePalette) => ({
   field: {
-    gap: Spacing.one,
+    gap: Spacing.oneHalf,
   },
   input: {
-    borderWidth: 1.5,
+    borderWidth: BorderWidth.hairline,
     borderRadius: Radius.small,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    minHeight: 44,
+    paddingVertical: Spacing.twoHalf,
+    ...Typography.body,
+    minHeight: ControlSize.minTouch,
+    color: theme.text,
+    backgroundColor: theme.background,
+  },
+  inputNormal: {
+    borderColor: theme.border,
+  },
+  inputError: {
+    borderColor: theme.expense,
+    backgroundColor: theme.expenseSoft,
+  },
+  errorText: {
+    fontWeight: '600' as const,
   },
 });

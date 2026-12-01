@@ -1,34 +1,83 @@
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { View, type ViewProps } from 'react-native';
 
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { BorderWidth, Radius, Spacing, type ThemePalette } from '@/constants/theme';
+import { useThemedStyles } from '@/hooks/use-themed-styles';
+
+export type CardTone =
+  | 'default'
+  | 'subtle'
+  | 'lavender'
+  | 'sky'
+  | 'mint'
+  | 'peach'
+  | 'rose'
+  | 'butter'
+  | 'warning'
+  | 'danger';
 
 export type CardProps = ViewProps & {
-  /** Optional accent color drawn as a thick top border. */
-  accentColor?: string;
+  /** Backwards-compatible subtle surface shorthand. */
+  subtle?: boolean;
+  /** Semantic / pastel surface tone driven exclusively by theme tokens. */
+  tone?: CardTone;
 };
 
-export function Card({ style, accentColor, ...rest }: CardProps) {
-  const theme = useTheme();
+/**
+ * Single-elevation structural surface with crisp hairline border, soft pastel tone
+ * options, and token-governed spacing.
+ */
+export function Card({ style, subtle = false, tone, ...rest }: CardProps) {
+  const styles = useThemedStyles(createStyles);
+  const resolvedTone: CardTone = tone ?? (subtle ? 'subtle' : 'default');
 
-  return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        accentColor ? { borderTopColor: accentColor, borderTopWidth: 4 } : null,
-        style,
-      ]}
-      {...rest}
-    />
-  );
+  return <View style={[styles.card, styles[resolvedTone], style]} {...rest} />;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemePalette) => ({
   card: {
     borderRadius: Radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: BorderWidth.hairline,
     padding: Spacing.three,
     gap: Spacing.two,
+  },
+  default: {
+    backgroundColor: theme.backgroundElement,
+    borderColor: theme.border,
+  },
+  subtle: {
+    backgroundColor: theme.backgroundSubtle,
+    borderColor: theme.border,
+  },
+  lavender: {
+    backgroundColor: theme.heroSurface,
+    borderColor: theme.heroSurfaceBorder,
+  },
+  sky: {
+    backgroundColor: theme.pastelSky,
+    borderColor: theme.pastelSkyBorder,
+  },
+  mint: {
+    backgroundColor: theme.pastelMint,
+    borderColor: theme.pastelMintBorder,
+  },
+  peach: {
+    backgroundColor: theme.pastelPeach,
+    borderColor: theme.pastelPeachBorder,
+  },
+  rose: {
+    backgroundColor: theme.pastelRose,
+    borderColor: theme.pastelRoseBorder,
+  },
+  butter: {
+    backgroundColor: theme.pastelButter,
+    borderColor: theme.pastelButterBorder,
+  },
+  warning: {
+    backgroundColor: theme.warningSoft,
+    borderColor: theme.warningBorder,
+  },
+  danger: {
+    backgroundColor: theme.dangerSoft,
+    borderColor: theme.dangerBorder,
   },
 });
